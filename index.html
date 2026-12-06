@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת לבדיקת הבעה בכתב - כיתה ח'</title>
+    <!-- טעינת Tailwind CSS לעיצוב מודרני ורספונסיבי -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- טעינת גופן Rubik ו-Inter לתצוגה מיטבית בעברית -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- אייקונים מבית Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Rubik', 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .loader {
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #2563eb;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* עיצוב מותאם להדפסה */
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white; }
+            .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- סרגל עליון -->
+    <header class="bg-gradient-to-l from-blue-700 to-indigo-800 text-white shadow-md no-print">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm">
+                    <i data-lucide="file-check-2" class="w-7 h-7 text-blue-100"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">בודק חיבורים חכם – כיתה ח'</h1>
+                    <p class="text-xs sm:text-sm text-blue-200">הערכה אוטומטית מבוססת מחוון מתוך צילום מחברת/מבחן</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="switchTab('grader')" id="navGraderBtn" class="bg-white text-blue-800 font-bold text-sm px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                    <span>בדיקת חיבור</span>
+                </button>
+                <button onclick="switchTab('dashboard')" id="navDashboardBtn" class="bg-white/10 hover:bg-white/20 text-white font-medium text-sm px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>דשבורד מורה</span>
+                    <span id="savedCountBadge" class="bg-blue-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="resetForm()" class="bg-white/10 hover:bg-white/20 text-white text-sm px-3 py-2 rounded-lg transition flex items-center gap-1.5" title="בדיקה חדשה">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">חדש</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- תצוגה 1: מסך בדיקת חיבור -->
+    <main id="graderView" class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- עמודה ימנית: פרטי תלמיד והעלאת צילום -->
+        <div class="lg:col-span-5 space-y-5 no-print">
+            <!-- כרטיס פרטי תלמיד ונושא -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex items-center gap-2 text-blue-700 font-bold border-b pb-2.5">
+                    <i data-lucide="user-pen" class="w-5 h-5"></i>
+                    <h2>פרטי התלמיד והמטלה</h2>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">שם התלמיד/ה *</label>
+                        <input type="text" id="studentName" placeholder="לדוגמה: נועה לוי" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">כיתה</label>
+                        <input type="text" id="studentClass" value="ח'1" placeholder="ח'1" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">נושא החיבור / הנחיית המבחן (אופציונלי)</label>
+                    <input type="text" id="essayPrompt" placeholder="לדוגמה: האם יש לאסור שימוש בטלפונים ניידים בהפסקות?" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+            </div>
+
+            <!-- כרטיס צילום והעלאת תמונה -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex items-center gap-2 text-blue-700 font-bold border-b pb-2.5">
+                    <i data-lucide="camera" class="w-5 h-5"></i>
+                    <h2>צילום דף הבחינה</h2>
+                </div>
+
+                <input type="file" id="imageInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)">
+
+                <div onclick="document.getElementById('imageInput').click()" class="cursor-pointer border-2 border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/40 hover:bg-blue-50/80 rounded-2xl p-6 text-center transition relative overflow-hidden">
+                    <div id="uploadPlaceholder" class="space-y-2 py-4">
+                        <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto">
+                            <i data-lucide="image-plus" class="w-6 h-6"></i>
+                        </div>
+                        <p class="font-bold text-slate-700 text-sm">לחצי לצילום או להעלאת תמונת החיבור</p>
+                        <p class="text-xs text-slate-500">תומך בצילום ישיר מהמצלמה או קובץ תמונה</p>
+                    </div>
+
+                    <div id="previewContainer" class="hidden relative">
+                        <img id="imagePreview" src="" alt="תצוגה מקדימה של החיבור" class="max-h-64 mx-auto rounded-xl shadow-sm object-contain">
+                        <button type="button" onclick="removeImage(event)" class="absolute top-2 left-2 bg-red-600 hover:bg-red-700 text-white p-1.5 rounded-full shadow-md transition" title="הסר תמונה">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="errorBox" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                    <span id="errorMessage">אירעה שגיאה בניתוח התמונה.</span>
+                </div>
+
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                    <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                        <i data-lucide="key-round" class="w-3.5 h-3.5 text-blue-600"></i>
+                        <span>מפתח Gemini API (נשמר רק בדפדפן שלך)</span>
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="password" id="apiKeyInput" placeholder="הדביקי כאן את המפתח..." dir="ltr" class="flex-grow px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <button type="button" onclick="saveApiKey()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold rounded-xl text-xs transition">שמירה</button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">אין לך מפתח? אפשר ליצור אחד בחינם ב-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-blue-700 underline">Google AI Studio</a>. <span id="apiKeyStatus" class="font-semibold"></span></p>
+                </div>
+
+                <button type="button" id="analyzeBtn" onclick="analyzeEssay()" disabled class="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    <span>נתח והערך חיבור לפי מחוון</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- עמודה שמאלית: גיליון הערכה ועריכה -->
+        <div class="lg:col-span-7 relative">
+            <!-- מסך טעינה בזמן פענוח -->
+            <div id="loadingState" class="hidden absolute inset-0 bg-white/80 backdrop-blur-xs z-20 rounded-2xl flex flex-col items-center justify-center gap-3">
+                <div class="loader"></div>
+                <p class="font-bold text-blue-800 text-sm">מפענח כתב יד ומעריך לפי המחוון...</p>
+                <p class="text-xs text-slate-500">הפעולה עשויה להימשך מספר שניות</p>
+            </div>
+
+            <div id="resultsContainer" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80 print-shadow-none space-y-5 transition-opacity">
+                <!-- כותרת גיליון ההערכה והציון הסופי -->
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-800">גיליון הערכה – הבעה בכתב</h2>
+                        <p id="reportHeaderMeta" class="text-xs sm:text-sm text-slate-500 mt-0.5">ממתין לצילום חיבור לבדיקה...</p>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 px-4 py-2 rounded-2xl text-center">
+                        <span class="block text-[11px] font-semibold text-blue-700">ציון סופי</span>
+                        <div class="text-2xl font-extrabold text-blue-900">
+                            <span id="totalScore">0</span><span class="text-sm font-semibold text-blue-600"> / 20</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- תמלול כתב היד -->
+                <div class="space-y-1.5">
+                    <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-600"></i>
+                        <span>טקסט שפוענח מתוך התמונה (ניתן לעריכה):</span>
+                    </label>
+                    <textarea id="transcribedText" rows="3" placeholder="הטקסט שיזוהה בכתב היד יופיע כאן..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                </div>
+
+                <!-- טבלת המחוון לעריכה -->
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="list-checks" class="w-4 h-4 text-blue-600"></i>
+                        <span>פירוט ניקוד והערות לפי מחוון:</span>
+                    </h3>
+
+                    <!-- ממד 1 -->
+                    <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-slate-800">1. תוכן, רלוונטיות ופיתוח הרעיון</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <input type="number" id="score1" min="0" max="8" value="0" oninput="recalculateTotal()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-blue-800 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <span class="text-xs font-semibold text-slate-500">/ 8 נק'</span>
+                            </div>
+                        </div>
+                        <input type="text" id="comment1" placeholder="הערה על העמדה, הנימוקים והדוגמה..." class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <!-- ממד 2 -->
+                    <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-slate-800">2. מבנה, ארגון ולכידות טקסטואלית</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <input type="number" id="score2" min="0" max="4" value="0" oninput="recalculateTotal()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-blue-800 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <span class="text-xs font-semibold text-slate-500">/ 4 נק'</span>
+                            </div>
+                        </div>
+                        <input type="text" id="comment2" placeholder="הערה על פסקאות, פתיחה/גוף/סיום ומילות קישור..." class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <!-- ממד 3 -->
+                    <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-slate-800">3. אוצר מילים ומשלב</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <input type="number" id="score3" min="0" max="4" value="0" oninput="recalculateTotal()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-blue-800 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <span class="text-xs font-semibold text-slate-500">/ 4 נק'</span>
+                            </div>
+                        </div>
+                        <input type="text" id="comment3" placeholder="הערה על עושר לשוני והימנעות משפת רחוב..." class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <!-- ממד 4 -->
+                    <div class="p-3.5 bg-slate-50/80 border border-slate-200 rounded-xl space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-slate-800">4. תקינות לשונית ופיסוק</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <input type="number" id="score4" min="0" max="4" value="0" oninput="recalculateTotal()" class="w-14 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-bold text-blue-800 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <span class="text-xs font-semibold text-slate-500">/ 4 נק'</span>
+                            </div>
+                        </div>
+                        <input type="text" id="comment4" placeholder="הערה על כתיב, תחביר, התאם וסימני פיסוק..." class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- משוב מסכם לתלמיד -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1">
+                        <label class="flex items-center gap-1 text-xs font-bold text-emerald-800">
+                            <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+                            <span>נקודה לשימור (כל הכבוד על):</span>
+                        </label>
+                        <textarea id="feedbackPositive" rows="2" placeholder="משפט חיזוק לתלמיד/ה..." class="w-full p-2 bg-white border border-emerald-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+                    </div>
+                    <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1">
+                        <label class="flex items-center gap-1 text-xs font-bold text-amber-800">
+                            <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                            <span>נקודה לשיפור לפעם הבאה:</span>
+                        </label>
+                        <textarea id="feedbackImprove" rows="2" placeholder="המלצה ממוקדת להמשך..." class="w-full p-2 bg-white border border-amber-200 rounded-lg text-xs text-slate-700 focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- כפתורי פעולה תחתונים (שמירה, העתקה והדפסה) -->
+                <div class="mt-6 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 no-print">
+                    <div class="flex items-center gap-2">
+                        <span id="statusToast" class="text-xs font-medium text-emerald-600 hidden flex items-center gap-1">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> <span id="statusToastText">נשמר בדשבורד!</span>
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="button" id="saveStudentBtn" onclick="saveStudentEvaluation()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-sm transition flex items-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span id="saveBtnLabel">שמור ציון בדשבורד</span>
+                        </button>
+                        <button type="button" onclick="copyReport()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-sm transition flex items-center gap-2">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                            העתק משוב
+                        </button>
+                        <button type="button" onclick="window.print()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition flex items-center gap-2">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            הדפס
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- תצוגה 2: דשבורד מורה וניהול ציונים -->
+    <section id="dashboardView" class="hidden flex-grow max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+        
+        <!-- כרטיסי סטטיסטיקה כיתתית -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="users" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">סה"כ חיבורים שנבדקו</p>
+                    <p id="statTotalStudents" class="text-2xl font-extrabold text-slate-800">0</p>
+                </div>
+            </div>
+            
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="trending-up" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">ממוצע כיתתי (מתוך 20)</p>
+                    <p id="statAverageScore" class="text-2xl font-extrabold text-slate-800">0.0</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="award" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">ממד החוזק הכיתתי</p>
+                    <p id="statStrongestDim" class="text-base font-bold text-slate-800">-</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- טבלת ציונים וסינון -->
+        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">גיליון ציונים כיתתי</h2>
+                    <p class="text-xs text-slate-500">לחצי על שם תלמיד/ה כדי לפתוח מחדש את גיליון ההערכה ולערוך אותו</p>
+                    <p class="text-[11px] text-amber-700 mt-0.5">הציונים נשמרים בדפדפן ובמכשיר הזה בלבד. מומלץ לייצא ל-CSV מדי פעם לגיבוי.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-2.5"></i>
+                        <input type="text" id="searchStudentInput" oninput="renderDashboardTable()" placeholder="חיפוש תלמיד או כיתה..." 
+                               class="pr-9 pl-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <button onclick="exportToCSV()" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold rounded-xl text-sm transition flex items-center gap-1.5">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        ייצוא לאקסל (CSV)
+                    </button>
+                </div>
+            </div>
+
+            <!-- מצב ריק -->
+            <div id="emptyDashboardState" class="py-12 text-center space-y-3">
+                <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="folder-open" class="w-7 h-7"></i>
+                </div>
+                <p class="font-semibold text-slate-700">עדיין לא נשמרו ציונים בדשבורד</p>
+                <p class="text-sm text-slate-500">בדקי חיבור של תלמיד/ה ולחצי על "שמור ציון בדשבורד" כדי לראות אותו כאן.</p>
+                <button onclick="switchTab('grader')" class="mt-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition">
+                    מעבר לבדיקת חיבור
+                </button>
+            </div>
+
+            <!-- טבלת נתונים -->
+            <div id="dashboardTableWrapper" class="hidden overflow-x-auto">
+                <table class="w-full text-sm text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <th class="py-3 px-3 rounded-tr-lg font-bold">שם התלמיד/ה</th>
+                            <th class="py-3 px-2 font-bold">כיתה</th>
+                            <th class="py-3 px-2 text-center font-bold">תוכן (8)</th>
+                            <th class="py-3 px-2 text-center font-bold">מבנה (4)</th>
+                            <th class="py-3 px-2 text-center font-bold">מילים (4)</th>
+                            <th class="py-3 px-2 text-center font-bold">לשון (4)</th>
+                            <th class="py-3 px-3 text-center font-bold bg-blue-50/70 text-blue-900">סופי (20)</th>
+                            <th class="py-3 px-3 rounded-tl-lg text-center font-bold">פעולות</th>
+                        </tr>
+                    </thead>
+                    <tbody id="studentsTableBody" class="divide-y divide-slate-200">
+                        <!-- שורות יתווספו דינמית -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- מודאל אישור מחיקה מותאם אישית -->
+    <div id="deleteConfirmModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center gap-3 text-red-600">
+                <div class="bg-red-100 p-2 rounded-full">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">מחיקת הערכת תלמיד</h3>
+            </div>
+            <p class="text-sm text-slate-600">האם למחוק לצמיתות את הציון וההערכה של <strong id="deleteStudentNameLabel"></strong>?</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition">ביטול</button>
+                <button onclick="confirmDeleteStudent()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition">מחק לצמיתות</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // אתחול אייקונים
+        lucide.createIcons();
+
+        // שמירה מקומית בדפדפן (localStorage) במקום Firebase
+        const STORAGE_KEY = 'essayGrader_evaluations_v1';
+        const API_KEY_STORAGE = 'essayGrader_geminiApiKey';
+
+        let currentUser = { uid: 'local' };
+        let savedEvaluations = [];
+        let editingRecordId = null;
+        let recordToDeleteId = null;
+
+        function loadEvaluations() {
+            try {
+                savedEvaluations = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch (e) {
+                savedEvaluations = [];
+            }
+            refreshEvaluationsView();
+        }
+
+        function persistEvaluations() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(savedEvaluations));
+            } catch (e) {
+                console.error("Storage error:", e);
+                throw e;
+            }
+            refreshEvaluationsView();
+        }
+
+        function refreshEvaluationsView() {
+            savedEvaluations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            document.getElementById('savedCountBadge').textContent = savedEvaluations.length;
+            updateDashboardStats();
+            renderDashboardTable();
+        }
+
+        function getApiKey() {
+            try { return localStorage.getItem(API_KEY_STORAGE) || ''; } catch (e) { return ''; }
+        }
+
+        function updateApiKeyStatus() {
+            const status = document.getElementById('apiKeyStatus');
+            if (getApiKey()) {
+                status.textContent = '✓ מפתח שמור';
+                status.className = 'font-semibold text-emerald-600';
+            } else {
+                status.textContent = '';
+            }
+        }
+
+        window.saveApiKey = function() {
+            const input = document.getElementById('apiKeyInput');
+            const key = input.value.trim();
+            try {
+                if (key) localStorage.setItem(API_KEY_STORAGE, key);
+                else localStorage.removeItem(API_KEY_STORAGE);
+            } catch (e) {}
+            input.value = '';
+            input.placeholder = key ? '•••••••• (שמור – להחלפה הדביקי מפתח חדש)' : 'הדביקי כאן את המפתח...';
+            updateApiKeyStatus();
+        };
+
+        if (getApiKey()) {
+            document.getElementById('apiKeyInput').placeholder = '•••••••• (שמור – להחלפה הדביקי מפתח חדש)';
+        }
+        updateApiKeyStatus();
+
+        // מעבר בין לשונית בדיקה לדשבורד
+        window.switchTab = function(tabName) {
+            const graderView = document.getElementById('graderView');
+            const dashboardView = document.getElementById('dashboardView');
+            const navGraderBtn = document.getElementById('navGraderBtn');
+            const navDashboardBtn = document.getElementById('navDashboardBtn');
+
+            if (tabName === 'grader') {
+                graderView.classList.remove('hidden');
+                dashboardView.classList.add('hidden');
+                navGraderBtn.className = "bg-white text-blue-800 font-bold text-sm px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm";
+                navDashboardBtn.className = "bg-white/10 hover:bg-white/20 text-white font-medium text-sm px-3.5 py-2 rounded-lg transition flex items-center gap-1.5";
+            } else {
+                graderView.classList.add('hidden');
+                dashboardView.classList.remove('hidden');
+                navDashboardBtn.className = "bg-white text-blue-800 font-bold text-sm px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm";
+                navGraderBtn.className = "bg-white/10 hover:bg-white/20 text-white font-medium text-sm px-3.5 py-2 rounded-lg transition flex items-center gap-1.5";
+                updateDashboardStats();
+                renderDashboardTable();
+            }
+        };
+
+        // שמירה או עדכון של הערכת תלמיד בדשבורד
+        window.saveStudentEvaluation = async function() {
+            if (!currentUser) {
+                showToast("ממתין לחיבור למערכת השמירה...", true);
+                return;
+            }
+
+            const studentName = document.getElementById('studentName').value.trim();
+            if (!studentName) {
+                showToast("נא להזין את שם התלמיד/ה לפני השמירה", true);
+                document.getElementById('studentName').focus();
+                return;
+            }
+
+            const saveBtn = document.getElementById('saveStudentBtn');
+            saveBtn.disabled = true;
+
+            const recordData = {
+                studentName: studentName,
+                studentClass: document.getElementById('studentClass').value.trim() || "ח'",
+                essayPrompt: document.getElementById('essayPrompt').value.trim(),
+                transcribedText: document.getElementById('transcribedText').value.trim(),
+                score1: Number(document.getElementById('score1').value) || 0,
+                comment1: document.getElementById('comment1').value.trim(),
+                score2: Number(document.getElementById('score2').value) || 0,
+                comment2: document.getElementById('comment2').value.trim(),
+                score3: Number(document.getElementById('score3').value) || 0,
+                comment3: document.getElementById('comment3').value.trim(),
+                score4: Number(document.getElementById('score4').value) || 0,
+                comment4: document.getElementById('comment4').value.trim(),
+                totalScore: Number(document.getElementById('totalScore').textContent) || 0,
+                feedbackPositive: document.getElementById('feedbackPositive').value.trim(),
+                feedbackImprove: document.getElementById('feedbackImprove').value.trim(),
+                updatedAt: Date.now()
+            };
+
+            try {
+                const existingIndex = editingRecordId ? savedEvaluations.findIndex(item => item.id === editingRecordId) : -1;
+                if (existingIndex !== -1) {
+                    savedEvaluations[existingIndex] = { id: editingRecordId, ...recordData };
+                    persistEvaluations();
+                    showToast(`הציון של ${studentName} עודכן בהצלחה!`);
+                } else {
+                    const newId = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+                    savedEvaluations.push({ id: newId, ...recordData });
+                    persistEvaluations();
+                    editingRecordId = newId;
+                    document.getElementById('saveBtnLabel').textContent = "עדכן ציון בדשבורד";
+                    showToast(`הציון של ${studentName} נשמר בדשבורד!`);
+                }
+            } catch (error) {
+                console.error("Error saving evaluation:", error);
+                showToast("אירעה שגיאה בשמירת הנתונים", true);
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+
+        // טעינת תלמיד מהדשבורד לעריכה במסך הבדיקה
+        window.loadStudentForEdit = function(recordId) {
+            const record = savedEvaluations.find(item => item.id === recordId);
+            if (!record) return;
+
+            editingRecordId = record.id;
+            document.getElementById('studentName').value = record.studentName || '';
+            document.getElementById('studentClass').value = record.studentClass || "ח'";
+            document.getElementById('essayPrompt').value = record.essayPrompt || '';
+            document.getElementById('transcribedText').value = record.transcribedText || '';
+
+            document.getElementById('score1').value = record.score1 ?? 0;
+            document.getElementById('comment1').value = record.comment1 || '';
+            document.getElementById('score2').value = record.score2 ?? 0;
+            document.getElementById('comment2').value = record.comment2 || '';
+            document.getElementById('score3').value = record.score3 ?? 0;
+            document.getElementById('comment3').value = record.comment3 || '';
+            document.getElementById('score4').value = record.score4 ?? 0;
+            document.getElementById('comment4').value = record.comment4 || '';
+
+            document.getElementById('feedbackPositive').value = record.feedbackPositive || '';
+            document.getElementById('feedbackImprove').value = record.feedbackImprove || '';
+
+            document.getElementById('saveBtnLabel').textContent = "עדכן ציון בדשבורד";
+            recalculateTotal();
+            updateHeaderMeta();
+            switchTab('grader');
+            showToast(`נטען גיליון ההערכה של ${record.studentName}`);
+        };
+
+        // עדכון מדדי הסטטיסטיקה בדשבורד
+        function updateDashboardStats() {
+            const total = savedEvaluations.length;
+            document.getElementById('statTotalStudents').textContent = total;
+
+            if (total === 0) {
+                document.getElementById('statAverageScore').textContent = "0.0";
+                document.getElementById('statStrongestDim').textContent = "-";
+                return;
+            }
+
+            const sumTotal = savedEvaluations.reduce((acc, item) => acc + (Number(item.totalScore) || 0), 0);
+            document.getElementById('statAverageScore').textContent = (sumTotal / total).toFixed(1);
+
+            // חישוב אחוז הצלחה בכל ממד למציאת ממד החוזק
+            const avg1 = savedEvaluations.reduce((a, b) => a + (b.score1 || 0), 0) / (total * 8);
+            const avg2 = savedEvaluations.reduce((a, b) => a + (b.score2 || 0), 0) / (total * 4);
+            const avg3 = savedEvaluations.reduce((a, b) => a + (b.score3 || 0), 0) / (total * 4);
+            const avg4 = savedEvaluations.reduce((a, b) => a + (b.score4 || 0), 0) / (total * 4);
+
+            const dims = [
+                { name: "תוכן ורלוונטיות", pct: avg1 },
+                { name: "מבנה ולכידות", pct: avg2 },
+                { name: "אוצר מילים ומשלב", pct: avg3 },
+                { name: "תקינות ופיסוק", pct: avg4 }
+            ];
+            dims.sort((a, b) => b.pct - a.pct);
+            document.getElementById('statStrongestDim').textContent = `${dims[0].name} (${Math.round(dims[0].pct * 100)}%)`;
+        }
+
+        // רינדור טבלת התלמידים בדשבורד
+        window.renderDashboardTable = function() {
+            const emptyState = document.getElementById('emptyDashboardState');
+            const tableWrapper = document.getElementById('dashboardTableWrapper');
+            const tbody = document.getElementById('studentsTableBody');
+            const searchQuery = (document.getElementById('searchStudentInput').value || '').toLowerCase().trim();
+
+            if (savedEvaluations.length === 0) {
+                emptyState.classList.remove('hidden');
+                tableWrapper.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tableWrapper.classList.remove('hidden');
+
+            const filtered = savedEvaluations.filter(item => 
+                (item.studentName || '').toLowerCase().includes(searchQuery) ||
+                (item.studentClass || '').toLowerCase().includes(searchQuery)
+            );
+
+            tbody.innerHTML = filtered.map(item => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-3 font-bold text-slate-800">
+                        <button onclick="loadStudentForEdit('${item.id}')" class="text-blue-700 hover:underline text-right">
+                            ${escapeHtml(item.studentName)}
+                        </button>
+                    </td>
+                    <td class="py-3 px-2 text-slate-600">${escapeHtml(item.studentClass || "ח'")}</td>
+                    <td class="py-3 px-2 text-center text-slate-700">${item.score1}/8</td>
+                    <td class="py-3 px-2 text-center text-slate-700">${item.score2}/4</td>
+                    <td class="py-3 px-2 text-center text-slate-700">${item.score3}/4</td>
+                    <td class="py-3 px-2 text-center text-slate-700">${item.score4}/4</td>
+                    <td class="py-3 px-3 text-center font-extrabold text-blue-800 bg-blue-50/40">${item.totalScore} / 20</td>
+                    <td class="py-3 px-3 text-center">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="loadStudentForEdit('${item.id}')" class="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="צפה / ערוך">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="openDeleteModal('${item.id}', '${escapeHtml(item.studentName)}')" class="p-1.5 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="מחק">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        };
+
+        // ניהול מודאל מחיקה
+        window.openDeleteModal = function(recordId, studentName) {
+            recordToDeleteId = recordId;
+            document.getElementById('deleteStudentNameLabel').textContent = studentName;
+            document.getElementById('deleteConfirmModal').classList.remove('hidden');
+        };
+
+        window.closeDeleteModal = function() {
+            recordToDeleteId = null;
+            document.getElementById('deleteConfirmModal').classList.add('hidden');
+        };
+
+        window.confirmDeleteStudent = async function() {
+            if (!currentUser || !recordToDeleteId) return;
+            try {
+                savedEvaluations = savedEvaluations.filter(item => item.id !== recordToDeleteId);
+                persistEvaluations();
+                if (editingRecordId === recordToDeleteId) {
+                    editingRecordId = null;
+                    document.getElementById('saveBtnLabel').textContent = "שמור ציון בדשבורד";
+                }
+            } catch (error) {
+                console.error("Delete error:", error);
+            } finally {
+                closeDeleteModal();
+            }
+        };
+
+        // ייצוא טבלת הציונים לקובץ CSV הנפתח באקסל בעברית
+        window.exportToCSV = function() {
+            if (savedEvaluations.length === 0) return;
+
+            const headers = ["שם התלמיד/ה", "כיתה", "תוכן (מתוך 8)", "מבנה (מתוך 4)", "אוצר מילים (מתוך 4)", "תקינות ופיסוק (מתוך 4)", "ציון סופי (מתוך 20)", "נקודה לשימור", "נקודה לשיפור"];
+            const rows = savedEvaluations.map(item => [
+                `"${(item.studentName || '').replace(/"/g, '""')}"`,
+                `"${(item.studentClass || '').replace(/"/g, '""')}"`,
+                item.score1,
+                item.score2,
+                item.score3,
+                item.score4,
+                item.totalScore,
+                `"${(item.feedbackPositive || '').replace(/"/g, '""')}"`,
+                `"${(item.feedbackImprove || '').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `ציוני_הבעה_כיתה_ח.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('statusToast');
+            const textEl = document.getElementById('statusToastText');
+            textEl.textContent = message;
+            toast.className = `text-xs font-medium flex items-center gap-1 ${isError ? 'text-red-600' : 'text-emerald-600'}`;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        let base64Image = null;
+        let imageMimeType = "image/jpeg";
+
+        window.updateHeaderMeta = function() {
+            const name = document.getElementById('studentName').value.trim();
+            const cls = document.getElementById('studentClass').value.trim();
+            const metaEl = document.getElementById('reportHeaderMeta');
+            if (name || cls) {
+                metaEl.textContent = `תלמיד/ה: ${name || 'לא צוין'} | כיתה: ${cls || 'ח\''}`;
+            } else {
+                metaEl.textContent = 'ממתין לצילום חיבור לבדיקה...';
+            }
+        };
+
+        // עדכון כותרת הגיליון בזמן אמת כשמקלידים שם תלמיד
+        document.getElementById('studentName').addEventListener('input', updateHeaderMeta);
+        document.getElementById('studentClass').addEventListener('input', updateHeaderMeta);
+
+        // טיפול בהעלאת/צילום תמונה
+        window.handleImageUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            imageMimeType = file.type || "image/jpeg";
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const fullDataUrl = e.target.result;
+                base64Image = fullDataUrl.split(',')[1];
+                
+                document.getElementById('imagePreview').src = fullDataUrl;
+                document.getElementById('uploadPlaceholder').classList.add('hidden');
+                document.getElementById('previewContainer').classList.remove('hidden');
+                document.getElementById('analyzeBtn').disabled = false;
+                document.getElementById('errorBox').classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        };
+
+        // הסרת תמונה
+        window.removeImage = function(event) {
+            event.stopPropagation();
+            base64Image = null;
+            document.getElementById('imageInput').value = '';
+            document.getElementById('imagePreview').src = '';
+            document.getElementById('previewContainer').classList.add('hidden');
+            document.getElementById('uploadPlaceholder').classList.remove('hidden');
+            document.getElementById('analyzeBtn').disabled = true;
+        };
+
+        // חישוב מחדש של הציון הסופי בעת עריכה ידנית של המורה
+        window.recalculateTotal = function() {
+            const s1 = Math.min(8, Math.max(0, Number(document.getElementById('score1').value) || 0));
+            const s2 = Math.min(4, Math.max(0, Number(document.getElementById('score2').value) || 0));
+            const s3 = Math.min(4, Math.max(0, Number(document.getElementById('score3').value) || 0));
+            const s4 = Math.min(4, Math.max(0, Number(document.getElementById('score4').value) || 0));
+
+            document.getElementById('score1').value = s1;
+            document.getElementById('score2').value = s2;
+            document.getElementById('score3').value = s3;
+            document.getElementById('score4').value = s4;
+
+            document.getElementById('totalScore').textContent = s1 + s2 + s3 + s4;
+        };
+
+        // קריאה ל-Gemini API לניתוח התמונה לפי המחוון המדויק
+        window.analyzeEssay = async function() {
+            if (!base64Image) return;
+
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const loadingState = document.getElementById('loadingState');
+            const resultsContainer = document.getElementById('resultsContainer');
+            const errorBox = document.getElementById('errorBox');
+
+            analyzeBtn.disabled = true;
+            loadingState.classList.remove('hidden');
+            resultsContainer.classList.add('opacity-40', 'pointer-events-none');
+            errorBox.classList.add('hidden');
+
+            const studentName = document.getElementById('studentName').value.trim();
+            const essayPrompt = document.getElementById('essayPrompt').value.trim();
+
+            const systemInstruction = `
+אתה מורה מנוסה להבעה ולשון בחטיבת ביניים (כיתה ח'). תפקידך לפענח טקסט מתוך צילום של מבחן/מחברת של תלמיד/ה ולהעריך אותו בדיוק לפי המחוון הבא (סה"כ 20 נקודות):
+
+1. תוכן, רלוונטיות ופיתוח הרעיון (0-8 נק'):
+- 7-8 נק': הבעת עמדה ברורה (בעד/נגד), מנומקת היטב באמצעות לפחות 2 נימוקים מבוססים ורלוונטיים, קיימת דוגמה מחיי היום-יום, היקף מלא.
+- 4-6 נק': מתייחס לנושא ומציג עמדה, אך הנימוקים דלים, חוזרים על עצמם, או שחסרה דוגמה מתאימה. היקף חלקי (4-5 שורות).
+- 1-3 נק': תוכן דל מאוד, שולי או שטחי. ללא נימוקים רלוונטיים. היקף קצר מאוד (2-3 שורות).
+- 0 נק': לא כתב כלל או העתיק מילה במילה מההוראה ללא תוספת / כתב על נושא אחר לחלוטין.
+
+2. מבנה, ארגון ולכידות טקסטואלית (0-4 נק'):
+- 4 נק': מבנה מאורגן הכולל: פתיחה (הצגת הנושא והעמדה), גוף (נימוקים ודוגמה) וסיום. שימוש תקין ומגוון במילות קישור. חלוקה לפסקאות.
+- 2-3 נק': כתיבה רציפה ברובה, אך חלוקה שגויה לפסקאות. שימוש דל וחוזר במילות קישור. מבנה חלקי (למשל, חסרה פסקת סיום).
+- 1 נק': רשימת משפטים ללא קשר הגיוני, אין פסקאות. טקסט כתוב כ"רשימת מכולת" (בולטים).
+- 0 נק': אוסף מילים ללא מבנה תחבירי של משפטים או טקסט.
+
+3. אוצר מילים ומשלב (0-4 נק'):
+- 4 נק': שימוש באוצר מילים מגוון, עשיר והולם. משלב לשוני תקני התואם כתיבת מאמר עמדה. הימנעות משפת רחוב.
+- 2-3 נק': אוצר מילים בסיסי המספיק להעברת המסר, אך עם חזרות רבות על אותן מילים.
+- 1 נק': אוצר מילים דל מאוד המקשה על הבנת הכתוב. שילוב שפת רחוב או השפעה כבדה של שפת האם (ערבית).
+- 0 נק': לא רלוונטי / לא נכתב טקסט לבדיקה.
+
+4. תקינות לשונית ופיסוק (0-4 נק'):
+- 4 נק': מבנה משפטים תקין. הקפדה על חוקי התאם בסיסיים, כתיב נכון ושימוש הגיוני ורציף בסימני פיסוק.
+- 2-3 נק': מספר שגיאות כתיב, דקדוק או פיסוק, אך אלו אינן פוגעות משמעותית בהבנת הרעיון המרכזי של הטקסט.
+- 1 נק': ריבוי שגיאות כתיב ותחביר חמורות הפוגעות ברצף הקריאה, משבשות את המשמעות ומקשות על ההבנה.
+- 0 נק': לא ניתן לקרוא את הכתב עקב ריבוי שגיאות חסר פשר.
+
+הנחיות חשובות:
+- קרא בזהירות את כתב היד בתמונה ותמלל אותו.
+- היה הוגן, מעודד ומדויק לרמת כיתה ח'.
+- כתוב הערות קצרות, ענייניות וברורות בעברית לכל ממד.
+`;
+
+            const userQuery = `אנא פענח והערך את החיבור המצולם.${essayPrompt ? `\nנושא המבחן/הנחיה: ${essayPrompt}` : ''}${studentName ? `\nשם התלמיד/ה: ${studentName}` : ''}`;
+
+            const payload = {
+                contents: [{
+                    role: "user",
+                    parts: [
+                        { text: userQuery },
+                        {
+                            inlineData: {
+                                mimeType: imageMimeType,
+                                data: base64Image
+                            }
+                        }
+                    ]
+                }],
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            transcribedText: { type: "STRING", description: "תמלול מלא של הטקסט שזוהה בכתב היד" },
+                            contentScore: { type: "INTEGER", description: "ניקוד בין 0 ל-8 לממד 1" },
+                            contentComment: { type: "STRING", description: "נימוק קצר לממד 1" },
+                            structureScore: { type: "INTEGER", description: "ניקוד בין 0 ל-4 לממד 2" },
+                            structureComment: { type: "STRING", description: "נימוק קצר לממד 2" },
+                            vocabularyScore: { type: "INTEGER", description: "ניקוד בין 0 ל-4 לממד 3" },
+                            vocabularyComment: { type: "STRING", description: "נימוק קצר לממד 3" },
+                            grammarScore: { type: "INTEGER", description: "ניקוד בין 0 ל-4 לממד 4" },
+                            grammarComment: { type: "STRING", description: "נימוק קצר לממד 4" },
+                            positiveFeedback: { type: "STRING", description: "משפט חיזוק קצר על נקודה טובה בחיבור" },
+                            improvementFeedback: { type: "STRING", description: "המלצה קצרה וממוקדת לשיפור לפעם הבאה" }
+                        },
+                        required: [
+                            "transcribedText", "contentScore", "contentComment",
+                            "structureScore", "structureComment", "vocabularyScore",
+                            "vocabularyComment", "grammarScore", "grammarComment",
+                            "positiveFeedback", "improvementFeedback"
+                        ]
+                    }
+                }
+            };
+
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                document.getElementById('errorMessage').textContent = "יש להזין ולשמור מפתח Gemini API לפני הניתוח.";
+                errorBox.classList.remove('hidden');
+                analyzeBtn.disabled = false;
+                loadingState.classList.add('hidden');
+                resultsContainer.classList.remove('opacity-40', 'pointer-events-none');
+                document.getElementById('apiKeyInput').focus();
+                return;
+            }
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            try {
+                const data = await fetchWithBackoff(apiUrl, payload);
+                const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (!rawJson) {
+                    throw new Error("לא התקבלה תשובה תקינה מהמערכת.");
+                }
+
+                const result = JSON.parse(rawJson);
+
+                // מילוי השדות בטופס
+                document.getElementById('transcribedText').value = result.transcribedText || "";
+                document.getElementById('score1').value = result.contentScore ?? 0;
+                document.getElementById('comment1').value = result.contentComment || "";
+                
+                document.getElementById('score2').value = result.structureScore ?? 0;
+                document.getElementById('comment2').value = result.structureComment || "";
+                
+                document.getElementById('score3').value = result.vocabularyScore ?? 0;
+                document.getElementById('comment3').value = result.vocabularyComment || "";
+                
+                document.getElementById('score4').value = result.grammarScore ?? 0;
+                document.getElementById('comment4').value = result.grammarComment || "";
+
+                document.getElementById('feedbackPositive').value = result.positiveFeedback || "";
+                document.getElementById('feedbackImprove').value = result.improvementFeedback || "";
+
+                recalculateTotal();
+                updateHeaderMeta();
+
+            } catch (err) {
+                const msg = String(err && err.message || '');
+                document.getElementById('errorMessage').textContent =
+                    (msg.includes('400') || msg.includes('401') || msg.includes('403'))
+                        ? "מפתח ה-API לא תקין או חסרה לו הרשאה. בדקי את המפתח ונסי שוב."
+                        : "לא הצלחנו לנתח את התמונה. ודאי שהצילום ברור ומואר ונסי שוב.";
+                errorBox.classList.remove('hidden');
+            } finally {
+                analyzeBtn.disabled = false;
+                loadingState.classList.add('hidden');
+                resultsContainer.classList.remove('opacity-40', 'pointer-events-none');
+            }
+        }
+
+        // מנגנון ניסיון חוזר (Exponential Backoff)
+        async function fetchWithBackoff(url, payload, retries = 3, delay = 1000) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        const httpErr = new Error(`HTTP error: ${response.status}`);
+                        if (response.status >= 400 && response.status < 404) { throw Object.assign(httpErr, { fatal: true }); }
+                        throw httpErr;
+                    }
+                    return await response.json();
+                } catch (error) {
+                    if (error.fatal || i === retries - 1) throw error;
+                    await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+                }
+            }
+        }
+
+        // העתקת דוח הערכה מעוצב ללוח
+        window.copyReport = function() {
+            const name = document.getElementById('studentName').value.trim() || "תלמיד/ה";
+            const cls = document.getElementById('studentClass').value.trim() || "ח'";
+            const total = document.getElementById('totalScore').textContent;
+
+            const s1 = document.getElementById('score1').value;
+            const c1 = document.getElementById('comment1').value.trim();
+            const s2 = document.getElementById('score2').value;
+            const c2 = document.getElementById('comment2').value.trim();
+            const s3 = document.getElementById('score3').value;
+            const c3 = document.getElementById('comment3').value.trim();
+            const s4 = document.getElementById('score4').value;
+            const c4 = document.getElementById('comment4').value.trim();
+
+            const pos = document.getElementById('feedbackPositive').value.trim();
+            const imp = document.getElementById('feedbackImprove').value.trim();
+
+            const textToCopy = `הערכת הבעה בכתב – ${name} (${cls})
+ציון סופי: ${total} / 20
+
+1. תוכן ורלוונטיות (${s1}/8): ${c1}
+2. מבנה ולכידות (${s2}/4): ${c2}
+3. אוצר מילים ומשלב (${s3}/4): ${c3}
+4. תקינות ופיסוק (${s4}/4): ${c4}
+
+כל הכבוד על: ${pos}
+לשיפור לפעם הבאה: ${imp}`;
+
+            const tempTextarea = document.createElement("textarea");
+            tempTextarea.value = textToCopy;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempTextarea);
+
+            showToast("המשוב הועתק ללוח!");
+        };
+
+        // איפוס הטופס לתלמיד הבא
+        window.resetForm = function() {
+            editingRecordId = null;
+            document.getElementById('saveBtnLabel').textContent = "שמור ציון בדשבורד";
+            document.getElementById('studentName').value = '';
+            removeImage(new Event('click'));
+            document.getElementById('transcribedText').value = '';
+            
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`score${i}`).value = 0;
+                document.getElementById(`comment${i}`).value = '';
+            }
+            
+            document.getElementById('feedbackPositive').value = '';
+            document.getElementById('feedbackImprove').value = '';
+            document.getElementById('totalScore').textContent = '0';
+            document.getElementById('errorBox').classList.add('hidden');
+            updateHeaderMeta();
+            switchTab('grader');
+        };
+
+        // טעינת הציונים השמורים בדפדפן
+        loadEvaluations();
+    </script>
+</body>
+</html>
