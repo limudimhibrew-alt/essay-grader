@@ -74,11 +74,21 @@
 
         <!-- עמודה ימנית: פרטי תלמיד והעלאת צילום -->
         <div class="lg:col-span-5 space-y-5 no-print">
-            <!-- כרטיס פרטי תלמיד ונושא -->
+            <!-- כרטיס שאלת החיבור – מוזן פעם אחת לכל הכיתה -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border-2 border-blue-200 space-y-3">
+                <div class="flex items-center gap-2 text-blue-700 font-bold border-b pb-2.5">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                    <h2>שלב 1: שאלת החיבור *</h2>
+                </div>
+                <textarea id="essayPrompt" rows="3" placeholder="כתבי כאן את שאלת החיבור כפי שהופיעה במבחן. לדוגמה: האם יש לאסור שימוש בטלפונים ניידים בהפסקות? כתבו מאמר עמדה בהיקף של 8–10 שורות." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                <p class="text-[11px] text-slate-500">לפי השאלה הזו נבדק אם התלמיד/ה ענה/תה על הנושא. השאלה נשמרת ואין צורך להזין אותה מחדש לכל תלמיד.</p>
+            </div>
+
+            <!-- כרטיס פרטי תלמיד -->
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
                 <div class="flex items-center gap-2 text-blue-700 font-bold border-b pb-2.5">
                     <i data-lucide="user-pen" class="w-5 h-5"></i>
-                    <h2>פרטי התלמיד והמטלה</h2>
+                    <h2>שלב 2: פרטי התלמיד/ה</h2>
                 </div>
                 <div class="grid grid-cols-3 gap-3">
                     <div class="col-span-2">
@@ -89,10 +99,6 @@
                         <label class="block text-xs font-semibold text-slate-600 mb-1">כיתה</label>
                         <input type="text" id="studentClass" value="ח'1" placeholder="ח'1" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                     </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">נושא החיבור / הנחיית המבחן (אופציונלי)</label>
-                    <input type="text" id="essayPrompt" placeholder="לדוגמה: האם יש לאסור שימוש בטלפונים ניידים בהפסקות?" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 </div>
             </div>
 
@@ -127,7 +133,15 @@
                     <span id="errorMessage">אירעה שגיאה בניתוח התמונה.</span>
                 </div>
 
-                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                <!-- מצב מקוצר: מפתח כבר מחובר -->
+                <div id="apiKeySaved" class="hidden flex items-center justify-between text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                    <span class="flex items-center gap-1.5 font-semibold"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> מערכת הבדיקה מחוברת</span>
+                    <button type="button" onclick="showApiKeyForm()" class="text-slate-500 hover:text-blue-700 underline">החלפת מפתח</button>
+                </div>
+
+                <!-- הגדרה חד-פעמית של מפתח -->
+                <div id="apiKeyForm" class="p-3 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5">
+                    <p class="text-[11px] text-slate-600">הגדרה חד-פעמית: כדי שהמערכת תוכל לקרוא ולבדוק חיבורים, היא צריכה מפתח גישה אישי ל-Gemini (חינמי). המפתח נשמר רק בדפדפן שלך.</p>
                     <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
                         <i data-lucide="key-round" class="w-3.5 h-3.5 text-blue-600"></i>
                         <span>מפתח Gemini API (נשמר רק בדפדפן שלך)</span>
@@ -432,32 +446,39 @@
             try { return localStorage.getItem(API_KEY_STORAGE) || ''; } catch (e) { return ''; }
         }
 
+        // כשהמפתח שמור – מציגים רק שורה קצרה "מערכת הבדיקה מחוברת"
         function updateApiKeyStatus() {
-            const status = document.getElementById('apiKeyStatus');
-            if (getApiKey()) {
-                status.textContent = '✓ מפתח שמור';
-                status.className = 'font-semibold text-emerald-600';
-            } else {
-                status.textContent = '';
-            }
+            const hasKey = !!getApiKey();
+            document.getElementById('apiKeySaved').classList.toggle('hidden', !hasKey);
+            document.getElementById('apiKeyForm').classList.toggle('hidden', hasKey);
+            document.getElementById('apiKeyStatus').textContent = '';
         }
+
+        window.showApiKeyForm = function() {
+            document.getElementById('apiKeySaved').classList.add('hidden');
+            document.getElementById('apiKeyForm').classList.remove('hidden');
+            document.getElementById('apiKeyInput').focus();
+        };
 
         window.saveApiKey = function() {
             const input = document.getElementById('apiKeyInput');
             const key = input.value.trim();
-            try {
-                if (key) localStorage.setItem(API_KEY_STORAGE, key);
-                else localStorage.removeItem(API_KEY_STORAGE);
-            } catch (e) {}
+            if (!key) { input.focus(); return; }
+            try { localStorage.setItem(API_KEY_STORAGE, key); } catch (e) {}
             input.value = '';
-            input.placeholder = key ? '•••••••• (שמור – להחלפה הדביקי מפתח חדש)' : 'הדביקי כאן את המפתח...';
             updateApiKeyStatus();
         };
 
-        if (getApiKey()) {
-            document.getElementById('apiKeyInput').placeholder = '•••••••• (שמור – להחלפה הדביקי מפתח חדש)';
-        }
         updateApiKeyStatus();
+
+        // שאלת החיבור נשמרת בדפדפן לכל הכיתה
+        const PROMPT_STORAGE = 'essayGrader_essayPrompt';
+        const promptEl = document.getElementById('essayPrompt');
+        try { promptEl.value = localStorage.getItem(PROMPT_STORAGE) || ''; } catch (e) {}
+        promptEl.addEventListener('input', () => {
+            try { localStorage.setItem(PROMPT_STORAGE, promptEl.value); } catch (e) {}
+            promptEl.classList.remove('border-red-400', 'ring-2', 'ring-red-300');
+        });
 
         // מעבר בין לשונית בדיקה לדשבורד
         window.switchTab = function(tabName) {
@@ -791,6 +812,17 @@
             const resultsContainer = document.getElementById('resultsContainer');
             const errorBox = document.getElementById('errorBox');
 
+            // חובה להזין את שאלת החיבור לפני הבדיקה
+            const promptField = document.getElementById('essayPrompt');
+            if (!promptField.value.trim()) {
+                document.getElementById('errorMessage').textContent = "יש לכתוב קודם את שאלת החיבור (שלב 1), כדי לבדוק אם התלמיד/ה ענה/תה על הנושא.";
+                errorBox.classList.remove('hidden');
+                promptField.classList.add('border-red-400', 'ring-2', 'ring-red-300');
+                promptField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                promptField.focus();
+                return;
+            }
+
             analyzeBtn.disabled = true;
             loadingState.classList.remove('hidden');
             resultsContainer.classList.add('opacity-40', 'pointer-events-none');
@@ -827,12 +859,14 @@
 - 0 נק': לא ניתן לקרוא את הכתב עקב ריבוי שגיאות חסר פשר.
 
 הנחיות חשובות:
+- המורה תמסור לך את שאלת החיבור. בדוק את התוכן ביחס לשאלה הזו בדיוק: האם התלמיד/ה ענה/תה על מה שנשאל, הציג/ה עמדה בנושא הזה ונימק/ה אותה.
+- חיבור שאינו עונה על השאלה או כותב על נושא אחר יקבל ציון נמוך בממד 1 (0 אם הנושא שונה לחלוטין). ציין זאת במפורש בהערה לממד 1.
 - קרא בזהירות את כתב היד בתמונה ותמלל אותו.
 - היה הוגן, מעודד ומדויק לרמת כיתה ח'.
 - כתוב הערות קצרות, ענייניות וברורות בעברית לכל ממד.
 `;
 
-            const userQuery = `אנא פענח והערך את החיבור המצולם.${essayPrompt ? `\nנושא המבחן/הנחיה: ${essayPrompt}` : ''}${studentName ? `\nשם התלמיד/ה: ${studentName}` : ''}`;
+            const userQuery = `שאלת החיבור שעליה התלמיד/ה התבקש/ה לענות:\n"${essayPrompt}"\n\nאנא פענח את החיבור המצולם והערך אותו לפי המחוון, תוך בדיקה שהוא עונה על השאלה הזו.${studentName ? `\nשם התלמיד/ה: ${studentName}` : ''}`;
 
             const payload = {
                 contents: [{
